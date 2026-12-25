@@ -32,7 +32,7 @@ ${mustAsk ? '\nThis message gives nothing to search on. Call no tools. Reply wit
 
 const withoutPreview = (m: State['history'][number]) => ({
   ...m,
-  content: m.content.split(/\n?Your cart from /)[0] || '(The app showed the cart preview.)',
+  content: m.content.split(/\n?Your cart from /)[0] || 'Your cart is updated.',
 });
 
 type Msg = { role: string; content: string | null; tool_calls?: any[]; tool_call_id?: string };
