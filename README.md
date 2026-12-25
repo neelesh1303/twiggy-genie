@@ -11,6 +11,15 @@ The rules for diet, allergies and order approval are in the server code, not onl
 
 ![Genie suggests a biryani and shows the order before placing it](docs/genie-chat.png)
 
+## Try it
+
+1. Open the [live app](https://twiggy-genie-neelesh.vercel.app) and create an account.
+2. Type `something spicy under 300, no peanuts`. Genie adds a dish and shows the order.
+3. Type `make it two`, then `yes` to place it and watch the delivery. No real food is ordered.
+4. Click **Feed the table** to plan one order for people with different diets.
+
+To test the MCP server, [get a test token](#get-a-test-token) and [connect a client](#connect-a-client).
+
 ## Features
 
 - **Chat ordering:** search, change dishes, see the full order, then say "yes" to place it.
@@ -142,7 +151,7 @@ These results use the built-in planner, not an AI model. Run on 2026-12-25 on a 
 - The cost is zero because no AI model was called.
 - The planner was improved using these same tests, so new wording may not reach 100%.
 - 17 of the 40 sample requests have no matching dish in the user's city. They pass only if Genie adds nothing and explains why.
-- Genie was also tried on Gemini in a few live conversations. They worked, with replies taking 2 to 43 seconds on the free plan. Replies are now cut off at 25 seconds, and the built-in planner takes over. The full eval has not been run on an AI model yet.
+- The live app uses Gemini, with the built-in planner as a backup. In a few live conversations on Gemini, search, dish swaps, allergy refusals and orders worked, and most replies took 3 to 12 seconds. The full eval has not been run on an AI model yet.
 
 **What failed and what changed**
 
@@ -152,6 +161,7 @@ These results use the built-in planner, not an AI model. Run on 2026-12-25 on a 
 | 2 | 36/40 | 11/17 | Reading the conversations showed that some passes were wrong. "Order from Dosa Junction 7" had ordered 7 portions. The checks were made stricter. |
 | 3 | 40/40 | 17/17 | Numbers in shop names are no longer read as quantities, and sweets are suggested last unless asked for. |
 | 4 | 40/40 | 18/18 | Found by hand: after a failed search, "yes" placed an older order. A "yes" now counts only for the order shown in the last message. |
+| 5, live site | Many failed | Many failed | Each copy of the app on Vercel had its own temporary database, so tokens made on one copy failed on another. All copies now share one Postgres database, and all 58 pass. |
 
 ## How some things work
 
@@ -183,7 +193,7 @@ The project is set up for Vercel in `vercel.json`.
 
 1. Import this repository in Vercel.
 2. Add a Postgres database, such as Neon, and set `DATABASE_URL`. This is required, because Vercel runs several copies of the app and they must share data.
-3. Pushes to `main` are then deployed automatically.
-4. To use an AI model, set `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`.
+3. To use an AI model, set `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`.
+4. Deploy again after changing any setting. Later pushes to `main` are deployed automatically.
 
 The tables and sample data are created on the first start.

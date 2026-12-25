@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Order food from any AI assistant over MCP: commerce API, MCP server and the Genie web agent.",
+  "description": "Order food by chatting, from a web app or any AI assistant that supports MCP.",
   "engines": {
     "node": ">=22.18"
   },
@@ -35,5 +35,6 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/neelesh1303/twiggy-genie.git"
-  }
+  },
+  "homepage": "https://twiggy-genie-neelesh.vercel.app"
 }

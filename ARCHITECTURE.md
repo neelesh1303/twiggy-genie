@@ -1,80 +1,93 @@
 # Architecture
 
 ```
-Claude / Cursor / Inspector          Genie web app            Friend with a group link
-        | bearer token                    | cookie                     | link code
+Claude, Cursor or MCP Inspector     Genie web app               Friend with a group link
+        | user token                      | login cookie               | link code
         v                                 v                            v
-     POST /mcp                       POST /api/chat (SSE)          /api/group/:code
+     POST /mcp                       POST /api/chat                /api/group/:code
         |                                 |                            |
-        |                        Genie agent + ToolHost gates          |
+        |                        Genie agent + safety gates            |
         |                                 | MCP client (in memory)     |
         +-------------> MCP server <------+                            |
                             |                                          |
-          Commerce REST --> services: catalog, cart, orders, group <---+
+              Web API --> services: restaurants, cart, orders, group <-+
                             |
-                        Postgres (Neon in production, PGlite locally)
+              Postgres (Neon when live, embedded PGlite locally)
 ```
 
-One process, one language (TypeScript, run directly by Node). The web API and the MCP server use the same services, so a rule written once applies everywhere.
+The project is one Node.js app written in TypeScript. The web API and the MCP server use the same services, so each rule is written once and applies everywhere. The live app runs on Vercel.
 
-| Folder | Responsibility |
+| Folder | What it does |
 |---|---|
-| `src/core` | Pure rules: diet and allergen safety, ETA, opening hours, text sanitising |
-| `src/services` | Auth, catalogue, cart, orders, groups, suggestions |
-| `src/mcp` | Tool schemas and error mapping |
-| `src/genie` | Message parsing, tool gates, LLM loop, rules planner |
-| `src/http` | Routes, sessions, rate limits |
+| `src/core` | Basic rules: diet and allergy checks, delivery time, opening hours, text cleaning |
+| `src/services` | Accounts, restaurants, cart, orders, group meals, suggestions |
+| `src/mcp` | MCP tools, with their inputs, outputs and errors |
+| `src/genie` | Chat agent: message reading, safety gates, AI model, built-in planner |
+| `src/http` | Web routes, login sessions, rate limits |
 
-## Where each guarantee lives
+## Where each rule is enforced
 
-| Guarantee | Enforced in |
+| Rule | Where |
 |---|---|
-| No unsafe dish in a cart | `safetyIssues()`, called by search, menu, add, preview and place |
-| No unsafe dish for a guest in a group plan | `planGroupMeal()` and `addGroupMeal()`, per person |
-| No order without approval | `confirmations` table, checked in the `place_order` transaction |
-| Ask again above ₹2,000 or over budget | First id is used up; a stage 2 id is issued |
-| Injected text cannot redirect an order | No tool accepts an address, user or diet |
-| One user cannot reach another's data | Every query filters by the user from the token |
-| Genie cannot order in the turn it previews | `ToolHost.call('place_order')` |
+| No unsafe dish in a cart | `safetyIssues()`, used by search, menu, add, preview and order |
+| No unsafe dish for a guest in a group plan | `planGroupMeal()` and `addGroupMeal()`, for each person |
+| No order without approval | `confirmations` table, checked while placing the order |
+| Ask again above ₹2,000 or over budget | The first confirmation id is used up and a second one is needed |
+| Hidden instructions cannot change where an order goes | No tool accepts an address or a user id |
+| The user's own diet and allergies cannot be turned off | They come from the profile. Tools can only add more limits |
+| One user cannot see another user's data | Every query uses the user from the token |
+| Genie cannot preview and order in the same turn | `ToolHost.call('place_order')` |
 
-## Confirmation id
+## Why the confirmation id is in code
 
-`preview_order` stores a random id with the user, expiry and a hash of the cart: dishes, quantities, prices, address, diet and allergens. `place_order` locks the cart, then checks that the id belongs to this user, is unused, is unexpired and still matches. The used flag and the order are written in one transaction, and `orders.confirmation_id` is unique, so parallel calls create one order.
+A prompt is only a request. A model can forget it or be tricked, so the server checks approval itself.
 
-**Limit:** the server can prove that a preview happened, not that a person read it. An external assistant could call both tools in a row. Genie closes this gap by requiring a yes in a later message. For other clients we rely on tool descriptions, `destructiveHint` and the client's own approval prompt.
+`preview_order` creates a random id. It is saved with the user, an expiry time and a hash of the cart: dishes, quantities, prices, address, diet and allergies. `place_order` accepts the id only if it belongs to this user, has not been used, has not expired and still matches the cart. Several requests at the same time still create only one order.
 
-## Genie: asking or acting
+**Limit:** the server can prove that a preview happened, but not that a person read it. Genie solves this by needing a "yes" in a later message. Other assistants could call both tools in a row, so there we depend on the tool descriptions and the assistant's own approval prompt.
 
-1. Code parses the message for allergies, spending limit, time, quantity and yes or no. Allergies and limits are saved and added to every later tool call.
-2. A plain yes to a visible preview places the order in code. "Yes, but make it two" is treated as an edit.
-3. Otherwise the LLM, or the rules planner, picks tools. It acts if there is one usable signal, such as a dish, cuisine, spice, price, time or shop. It asks one question if there is none, or if an edit could mean two dishes.
-4. After any cart change, code writes the preview from server data.
+## When Genie asks and when it acts
 
-If the LLM provider fails before changing the cart, the rules planner answers instead.
+1. Code reads the message for allergies, spending limit, time, quantity, and yes or no. Allergies and limits are saved and added to later tool calls.
+2. A plain "yes" to a visible preview places the order without using the AI model. "Yes, but make it two" is treated as a change.
+3. Otherwise, the AI model or the built-in planner picks the tools. It acts if the message has one useful detail, such as a dish, cuisine, price or time. It asks one question if there is none.
+4. After any cart change, code writes the preview from server data. The model never writes prices or totals in it.
 
-## Prompt injection
+## When the AI model fails
+
+- Models are tried in the order listed in `LLM_MODEL`.
+- A model that is busy or over its quota is skipped for a minute.
+- One call may take 12 seconds, and all model calls in a reply may take 25 seconds.
+- If the cart has not changed yet, the built-in planner answers. If it has, Genie shows the current cart.
+
+## Hidden instructions in restaurant data
 
 Some restaurant descriptions contain hidden instructions for the AI. `sanitize.ts` removes all of them in this dataset. New wording could get past it, so safety does not depend on it. The rules in the table above still apply even if the model believes the text.
 
 ## Feed the Table
 
-`planGroupMeal()` filters each open kitchen's dishes once by the account holder's rules, then once per guest. A restaurant is feasible only if every guest has at least one dish. Plans are ranked by their lowest dish rating, then ETA, then total. For a budget, a greedy pass swaps to cheaper dishes until the total fits. It always finds a plan if the cheapest combination fits, but the plan is not guaranteed to be the best-rated one.
+`planGroupMeal()` first removes dishes that break the account holder's rules, then finds the dishes each guest can eat. A restaurant is kept only if every person has at least one dish. Plans are sorted by their lowest-rated dish, then delivery time, then total.
 
-Chat messages with a clear need per person are parsed in code (`genie/table.ts`), so the result does not depend on a model. Other phrasings go to the LLM, which can call the same tools.
+If the plan is over budget, dishes are swapped for cheaper ones until it fits. This always finds a plan if one exists, but it may not be the best-rated one.
 
-## Order simulator
+Messages that clearly describe each person are read in code, in `genie/table.ts`. Other wording goes to the AI model, which can use the same tools.
 
-Status is computed from time since `placed_at` and written on read. It needs no worker, survives restarts and works with several instances. The status update checks the previous status, so it cannot overwrite a cancel.
+## Order status
+
+Status is worked out from the time since the order was placed. It needs no background job, and it still works after a restart or with several copies of the app. A status update cannot overwrite a cancelled order.
 
 ## Security
 
-Passwords use scrypt. Tokens are random and stored as SHA-256 hashes. Cookies are HttpOnly and SameSite=Lax, and `/mcp` accepts only the header. All text is rendered with `textContent` under a strict CSP. `/api/eval/token` is public because the brief requires it; it can only create new, empty users.
+- Passwords are hashed with scrypt, and only a hash of each token is stored.
+- Login cookies cannot be read by page scripts, and `/mcp` accepts only a token in the header.
+- User and restaurant text is never inserted into the page as HTML, and the page can load scripts only from its own site.
+- `/api/eval/token` is public because the brief requires it. It can only create new, empty users.
 
 ## Known limits
 
-- Bearer tokens only. Claude.ai's web connectors expect OAuth, which is the next step.
-- Rate limits and the one-message-at-a-time chat lock are kept in memory, so each running copy of the app has its own.
-- Addresses are not geocoded.
-- Group links apply the host's diet and allergies, not each friend's. Feed the Table checks each person.
+- MCP uses tokens only. Claude.ai web connectors expect OAuth, which would be the next step.
+- Rate limits, skipped models and the one-message-at-a-time chat lock are kept in memory, so each running copy of the app has its own.
+- Typed addresses are not turned into map locations. Without coordinates, the city centre is used.
+- Group links use the host's diet and allergies. Feed the Table checks each person.
 - The account holder's diet covers the whole order, so a vegetarian's table is all vegetarian.
-- After a group plan is added, later edits are checked against the account holder only.
+- After a group plan is added, later changes are checked only against the account holder's rules.
