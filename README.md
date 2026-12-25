@@ -4,6 +4,9 @@
 
 Twiggy Genie lets people order food by chatting. They can use the Genie web app, or any AI assistant that supports MCP, such as Claude or Cursor.
 
+**Live app:** https://twiggy-genie-neelesh.vercel.app  
+**MCP address:** `https://twiggy-genie-neelesh.vercel.app/mcp`
+
 The rules for diet, allergies and order approval are in the server code, not only in the AI prompt. If the AI makes a mistake or is tricked, the server still blocks the wrong dish or an order nobody approved.
 
 ![Genie suggests a biryani and shows the order before placing it](docs/genie-chat.png)
@@ -52,7 +55,7 @@ Then open http://localhost:3000.
 |---|---|
 | `npm run dev` | Starts the app and restarts it when code changes |
 | `npm test` | Runs all tests |
-| `npm run eval` | Runs 58 full conversations and reports the results |
+| `npm run eval` | Runs 58 full conversations. Set `EVAL_BASE_URL` to test the live site |
 | `npm run typecheck` | Checks types |
 | `npm run format` | Formats the code |
 | `npm run llm:check` | Tests the AI model key |
@@ -72,33 +75,33 @@ You can list more than one model. If the first one fails, Genie tries the next. 
 ## Get a test token
 
 ```bash
-curl -X POST http://localhost:3000/api/eval/token -H "Content-Type: application/json" \
+curl -X POST https://twiggy-genie-neelesh.vercel.app/api/eval/token -H "Content-Type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 # {"token":"twg_eval_..."}
 ```
 
-Each call creates a new user with that profile. The token works for 2 days on `/mcp` and `/api/*`. In the web app, users can create a 90-day token under **Connect an assistant**.
+When running locally, use `http://localhost:3000` instead. Each call creates a new user with that profile. The token works for 2 days on `/mcp` and `/api/*`. In the web app, users can create a 90-day token under **Connect an assistant**.
 
 ## Connect a client
 
 **Cursor**, or any client that accepts a URL and headers:
 
 ```json
-{ "mcpServers": { "twiggy": { "url": "http://localhost:3000/mcp", "headers": { "Authorization": "Bearer TOKEN" } } } }
+{ "mcpServers": { "twiggy": { "url": "https://twiggy-genie-neelesh.vercel.app/mcp", "headers": { "Authorization": "Bearer TOKEN" } } } }
 ```
 
 **Claude Desktop**, through `mcp-remote`:
 
 ```json
 { "mcpServers": { "twiggy": { "command": "npx",
-  "args": ["-y", "mcp-remote", "http://localhost:3000/mcp", "--header", "Authorization:${AUTH}"],
+  "args": ["-y", "mcp-remote", "https://twiggy-genie-neelesh.vercel.app/mcp", "--header", "Authorization:${AUTH}"],
   "env": { "AUTH": "Bearer TOKEN" } } } }
 ```
 
 **MCP Inspector**:
 
 ```bash
-npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport http \
+npx @modelcontextprotocol/inspector --cli https://twiggy-genie-neelesh.vercel.app/mcp --transport http \
   --header "Authorization: Bearer TOKEN" --method tools/list
 ```
 
@@ -135,6 +138,7 @@ These results use the built-in planner, not an AI model. Run on 2026-12-25 on a 
 
 **What to know about these numbers**
 
+- The same 58 conversations also passed on the live site, with 0 rule violations. The median reply took about 0.2 seconds there.
 - The cost is zero because no AI model was called.
 - The planner was improved using these same tests, so new wording may not reach 100%.
 - 17 of the 40 sample requests have no matching dish in the user's city. They pass only if Genie adds nothing and explains why.
@@ -179,6 +183,7 @@ The project is set up for Vercel in `vercel.json`.
 
 1. Import this repository in Vercel.
 2. Add a Postgres database, such as Neon, and set `DATABASE_URL`. This is required, because Vercel runs several copies of the app and they must share data.
-3. To use an AI model, set `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`.
+3. Pushes to `main` are then deployed automatically.
+4. To use an AI model, set `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`.
 
 The tables and sample data are created on the first start.
