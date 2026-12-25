@@ -3,6 +3,10 @@ import type { User } from '../core/types.ts';
 import type { Emit, State, ToolHost } from './tools.ts';
 
 const MAX_STEPS = 8;
+const TURN_MS = 25_000;
+const CALL_MS = 12_000;
+const REST_MS = 60_000;
+const restingUntil = new Map<string, number>();
 export interface Usage {
   input: number;
   output: number;
@@ -56,27 +60,42 @@ function simplify(schema: unknown): unknown {
 }
 
 /** Tries each model in order, and stops trying others once the user has seen any text. */
-async function complete(messages: Msg[], tools: unknown[], usage: Usage, onText: (s: string) => void): Promise<Msg> {
+async function complete(
+  messages: Msg[],
+  tools: unknown[],
+  usage: Usage,
+  onText: (s: string) => void,
+  turn: AbortSignal,
+): Promise<Msg> {
   const models = config.llm.model
     .split(',')
     .map((m) => m.trim())
-    .filter(Boolean);
+    .filter((m) => m && (restingUntil.get(`${config.llm.baseUrl} ${m}`) ?? 0) < Date.now());
   let shown = false;
   for (const [i, model] of models.entries()) {
     try {
-      return await callModel(model, messages, tools, usage, (s) => {
-        shown = true;
-        onText(s);
-      });
+      return await callModel(
+        model,
+        messages,
+        tools,
+        usage,
+        (s) => {
+          shown = true;
+          onText(s);
+        },
+        turn,
+      );
     } catch (e) {
-      if (shown || i === models.length - 1) throw e;
+      if (/LLM HTTP (429|503)/.test((e as Error).message))
+        restingUntil.set(`${config.llm.baseUrl} ${model}`, Date.now() + REST_MS);
+      if (shown || turn.aborted || i === models.length - 1) throw e;
       console.error(
         `${model} failed, trying ${models[i + 1]}:`,
         (e as Error).message.replace(/\s+/g, ' ').slice(0, 160),
       );
     }
   }
-  throw new Error('LLM_MODEL is empty');
+  throw new Error('No model is available right now');
 }
 
 function forModel(name: string, data: any): unknown {
@@ -121,10 +140,11 @@ async function callModel(
   tools: unknown[],
   usage: Usage,
   onText: (s: string) => void,
+  turn: AbortSignal,
 ): Promise<Msg> {
   const res = await fetch(`${config.llm.baseUrl}/chat/completions`, {
     method: 'POST',
-    signal: AbortSignal.timeout(12_000),
+    signal: AbortSignal.any([turn, AbortSignal.timeout(CALL_MS)]),
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.llm.apiKey}` },
     body: JSON.stringify({
       model,
@@ -190,13 +210,14 @@ export async function runLlm(
     ...state.history.slice(-12).map(withoutPreview),
     { role: 'user', content: message },
   ];
+  const turn = AbortSignal.timeout(TURN_MS);
   let text = '';
   const onText = (delta: string) => {
     text += delta;
     emit({ type: 'text', delta });
   };
   for (let step = 0; step < MAX_STEPS; step++) {
-    const reply = await complete(messages, tools, usage, onText);
+    const reply = await complete(messages, tools, usage, onText, turn);
     messages.push(reply);
     if (!reply.tool_calls) return text;
     for (const call of reply.tool_calls) {

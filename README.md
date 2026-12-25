@@ -70,7 +70,7 @@ LLM_API_KEY=your-key
 LLM_MODEL=gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.6-flash
 ```
 
-You can list more than one model. If the first one fails, Genie tries the next. If all of them fail before the cart changes, the built-in planner answers.
+You can list more than one model. If the first one fails, Genie tries the next. A model that is over its quota is skipped for a minute. If none can answer before the cart changes, the built-in planner replies instead.
 
 ## Get a test token
 
@@ -142,7 +142,7 @@ These results use the built-in planner, not an AI model. Run on 2026-12-25 on a 
 - The cost is zero because no AI model was called.
 - The planner was improved using these same tests, so new wording may not reach 100%.
 - 17 of the 40 sample requests have no matching dish in the user's city. They pass only if Genie adds nothing and explains why.
-- Genie was also tried on Gemini in a few live conversations. They worked, with replies taking 2 to 43 seconds on the free plan. The full eval has not been run on an AI model yet.
+- Genie was also tried on Gemini in a few live conversations. They worked, with replies taking 2 to 43 seconds on the free plan. Replies are now cut off at 25 seconds, and the built-in planner takes over. The full eval has not been run on an AI model yet.
 
 **What failed and what changed**
 
