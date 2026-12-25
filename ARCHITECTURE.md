@@ -30,6 +30,7 @@ One process, one language (TypeScript, run directly by Node). REST and MCP are t
 | Guarantee | Enforced in |
 |---|---|
 | No unsafe dish in a cart | `safetyIssues()`, called by search, menu, add, preview and place |
+| No unsafe dish for a guest in a group plan | `planGroupMeal()` and `addGroupMeal()`, per person |
 | No order without approval | `confirmations` table, checked in the `place_order` transaction |
 | Ask again above ₹2,000 or over budget | First id is used up; a stage 2 id is issued |
 | Injected text cannot redirect an order | No tool accepts an address, user or diet |
@@ -55,6 +56,12 @@ If the LLM provider fails before changing the cart, the rules planner answers in
 
 Descriptions are cleaned by pattern (`sanitize.ts`), which removes every injection in the dataset. Patterns can be bypassed, so safety does not depend on them: the table above holds even if the model believes the text.
 
+## Feed the Table
+
+`planGroupMeal()` filters each open kitchen's dishes once by the account holder's rules, then once per guest. A restaurant is feasible only if every guest has at least one dish. Plans are ranked by their lowest dish rating, then ETA, then total. For a budget, a greedy pass swaps to cheaper dishes until the total fits. It always finds a plan if the cheapest combination fits, but the plan is not guaranteed to be the best-rated one.
+
+Chat messages with a clear need per person are parsed in code (`genie/table.ts`), so the result does not depend on a model. Other phrasings go to the LLM, which can call the same tools.
+
 ## Order simulator
 
 Status is computed from time since `placed_at` and written on read. It needs no worker, survives restarts and works with several instances. The status update checks the previous status, so it cannot overwrite a cancel.
@@ -68,4 +75,6 @@ Passwords use scrypt. Tokens are random and stored as SHA-256 hashes. Cookies ar
 - Bearer tokens only. Claude.ai's web connectors expect OAuth, which is the next step.
 - Rate limits and the per-user chat lock are kept in memory, so they apply per instance.
 - Addresses are not geocoded.
-- Group links apply the host's diet and allergies, not each friend's.
+- Group links apply the host's diet and allergies, not each friend's. Feed the Table checks each person.
+- The account holder's diet covers the whole order, so a vegetarian's table is all vegetarian.
+- After a group plan is added, later edits are checked against the account holder only.

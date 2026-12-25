@@ -524,6 +524,50 @@ header nav {
   font: 700 1.15rem var(--display);
 }
 
+.tables {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+  gap: 10px;
+  flex: none;
+}
+.tables .ticket {
+  width: auto;
+  display: flex;
+  flex-direction: column;
+}
+.tables .ticket ul {
+  flex: 1;
+  margin: 6px 0 12px;
+}
+.tables .ticket li {
+  align-items: flex-start;
+  font-size: 0.9rem;
+}
+.tables .ticket li .dish span {
+  flex: none;
+}
+.together {
+  border-top: 1.5px solid var(--line);
+  padding-top: 12px;
+  font-size: 0.92rem;
+}
+.person {
+  border: 0;
+  margin: 0;
+  padding: 12px 0;
+  border-bottom: 1.5px solid var(--line);
+}
+.person-top {
+  display: grid;
+  grid-template-columns: 1.2fr 1.3fr 1fr auto;
+  gap: 10px;
+  align-items: end;
+}
+#add-person,
+.table-total {
+  margin-top: 14px;
+}
+
 .builder {
   margin: 0 var(--gutter) 12px;
   background: var(--card);
@@ -912,6 +956,9 @@ pre {
   }
 }
 @media (max-width: 860px) {
+  .person-top {
+    grid-template-columns: 1fr 1fr;
+  }
   .auth {
     grid-template-columns: 1fr;
   }

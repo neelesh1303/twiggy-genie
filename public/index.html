@@ -41,6 +41,7 @@
         <nav>
           <button id="speak-btn" aria-pressed="false" title="Read replies aloud">Read aloud: off</button>
           <button id="theme-btn" title="Switch between light and dark"></button>
+          <button id="table-btn">Feed the table</button>
           <button id="connect-btn">Connect an assistant</button>
           <button id="new-btn">New chat</button>
           <button id="logout-btn">Log out</button>
@@ -109,6 +110,26 @@
         <div id="profile-fields"></div>
         <p class="error" role="alert"></p>
         <div class="row"><button type="button" class="close">Cancel</button><button class="primary">Save</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="table-dialog">
+      <form method="dialog" id="table-form">
+        <h2>Feed the table</h2>
+        <p>
+          Add who is eating with you. Genie finds one restaurant that suits everyone and picks a dish for each person.
+          You are already included, and your own diet and allergies apply to the whole order.
+        </p>
+        <div id="people"></div>
+        <button type="button" id="add-person">Add a person</button>
+        <label class="table-total"
+          >Budget for the whole table, ₹ (optional) <input id="table-total" type="number" min="50" max="99999"
+        /></label>
+        <small>This list is saved in this browser for next time.</small>
+        <div class="row">
+          <button type="button" class="close">Cancel</button>
+          <button class="primary" id="table-go">Find a restaurant for everyone</button>
+        </div>
       </form>
     </dialog>
 

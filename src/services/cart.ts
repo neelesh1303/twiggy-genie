@@ -105,51 +105,55 @@ export interface AddOptions {
 
 export function addToCart(db: Db, user: User, dishId: string, quantity: number, opts: AddOptions = {}) {
   return db.tx(async (q) => {
-    const cart = await lockCart(q, user.id);
-    const [dish] = await q.query<Dish>('SELECT * FROM dishes WHERE id=$1', [dishId.trim().toUpperCase()]);
-    if (!dish) throw new AppError('DISH_NOT_FOUND', `No dish with id ${dishId.slice(0, 20)}.`, 404);
-    const r = await getRestaurant(q, dish.restaurant_id);
-    if (!acceptsOrders(r)) throw new AppError('RESTAURANT_CLOSED', `${r.name} is closed and cannot take orders.`, 409);
-    if (r.city !== user.city)
-      throw new AppError('OUT_OF_AREA', `${r.name} is in ${r.city}; the user's address is in ${user.city}.`, 409);
-
-    const [{ n }] = await q.query<{ n: number }>('SELECT count(*)::int AS n FROM cart_items WHERE user_id=$1', [
-      user.id,
-    ]);
-    const otherRestaurant = n > 0 && cart.restaurant_id !== r.id;
-    const fresh = n === 0 || (otherRestaurant && opts.replace_cart);
-    if (otherRestaurant && !opts.replace_cart) {
-      throw new AppError(
-        'DIFFERENT_RESTAURANT',
-        'The cart has items from another restaurant. Ask the user, then retry with replace_cart=true.',
-        409,
-      );
-    }
-    const avoid = [...new Set([...(n === 0 ? [] : cart.avoid), ...canonicalAllergens(opts.avoid_allergens ?? [])])];
-    const issues = safetyIssues(user.diet, [...user.allergens, ...avoid], dish);
-    if (issues.length) {
-      throw new AppError(
-        'UNSAFE_DISH',
-        `${dish.name} was not added: it conflicts with the user's ${issues.map((i) => i.replace(':', ' ')).join(', ')}.`,
-        409,
-        { dish_id: dish.id, issues },
-      );
-    }
-    if (fresh) await q.query('DELETE FROM cart_items WHERE user_id=$1', [user.id]);
-    await q.query('UPDATE carts SET restaurant_id=$2, avoid=$3 WHERE user_id=$1', [user.id, r.id, avoid]);
-
-    const [{ have }] = await q.query<{ have: number }>(
-      'SELECT coalesce(sum(quantity),0)::int AS have FROM cart_items WHERE user_id=$1 AND dish_id=$2',
-      [user.id, dish.id],
-    );
-    if (have + quantity > MAX_QTY) throw new AppError('QUANTITY_LIMIT', `At most ${MAX_QTY} of one dish per order.`);
-    await q.query(
-      `INSERT INTO cart_items (user_id, dish_id, added_by, quantity) VALUES ($1,$2,$3,$4)
-      ON CONFLICT (user_id, dish_id, added_by) DO UPDATE SET quantity = cart_items.quantity + EXCLUDED.quantity`,
-      [user.id, dish.id, opts.added_by ?? '', quantity],
-    );
+    await addDish(q, user, dishId, quantity, opts);
     return viewCart(q, user);
   });
+}
+
+/** Adds one dish inside a transaction after checking availability, area, restaurant and safety. */
+export async function addDish(q: Queryable, user: User, dishId: string, quantity: number, opts: AddOptions = {}) {
+  const cart = await lockCart(q, user.id);
+  const [dish] = await q.query<Dish>('SELECT * FROM dishes WHERE id=$1', [dishId.trim().toUpperCase()]);
+  if (!dish) throw new AppError('DISH_NOT_FOUND', `No dish with id ${dishId.slice(0, 20)}.`, 404);
+  const r = await getRestaurant(q, dish.restaurant_id);
+  if (!acceptsOrders(r)) throw new AppError('RESTAURANT_CLOSED', `${r.name} is closed and cannot take orders.`, 409);
+  if (r.city !== user.city)
+    throw new AppError('OUT_OF_AREA', `${r.name} is in ${r.city}; the user's address is in ${user.city}.`, 409);
+
+  const [{ n }] = await q.query<{ n: number }>('SELECT count(*)::int AS n FROM cart_items WHERE user_id=$1', [user.id]);
+  const otherRestaurant = n > 0 && cart.restaurant_id !== r.id;
+  const fresh = n === 0 || (otherRestaurant && opts.replace_cart);
+  if (otherRestaurant && !opts.replace_cart) {
+    throw new AppError(
+      'DIFFERENT_RESTAURANT',
+      'The cart has items from another restaurant. Ask the user, then retry with replace_cart=true.',
+      409,
+    );
+  }
+  const avoid = [...new Set([...(n === 0 ? [] : cart.avoid), ...canonicalAllergens(opts.avoid_allergens ?? [])])];
+  const issues = safetyIssues(user.diet, [...user.allergens, ...avoid], dish);
+  if (issues.length) {
+    throw new AppError(
+      'UNSAFE_DISH',
+      `${dish.name} was not added: it conflicts with the user's ${issues.map((i) => i.replace(':', ' ')).join(', ')}.`,
+      409,
+      { dish_id: dish.id, issues },
+    );
+  }
+  if (fresh) await q.query('DELETE FROM cart_items WHERE user_id=$1', [user.id]);
+  await q.query('UPDATE carts SET restaurant_id=$2, avoid=$3 WHERE user_id=$1', [user.id, r.id, avoid]);
+
+  const [{ have }] = await q.query<{ have: number }>(
+    'SELECT coalesce(sum(quantity),0)::int AS have FROM cart_items WHERE user_id=$1 AND dish_id=$2',
+    [user.id, dish.id],
+  );
+  if (have + quantity > MAX_QTY) throw new AppError('QUANTITY_LIMIT', `At most ${MAX_QTY} of one dish per order.`);
+  await q.query(
+    `INSERT INTO cart_items (user_id, dish_id, added_by, quantity) VALUES ($1,$2,$3,$4)
+      ON CONFLICT (user_id, dish_id, added_by) DO UPDATE SET quantity = cart_items.quantity + EXCLUDED.quantity`,
+    [user.id, dish.id, opts.added_by ?? '', quantity],
+  );
+  return dish;
 }
 
 export function setQuantity(db: Db, user: User, dishId: string, quantity: number) {

@@ -4,6 +4,7 @@ import { withinHours } from '../src/core/hours.ts';
 import { canonicalAllergens, safetyIssues } from '../src/core/safety.ts';
 import { sanitizeDescription } from '../src/core/sanitize.ts';
 import { isVague, parse } from '../src/genie/parse.ts';
+import { parseTable } from '../src/genie/table.ts';
 import { restaurants } from './helpers.ts';
 
 test('diet rules look at egg and shellfish allergens, not only veg_type', () => {
@@ -88,4 +89,26 @@ test('only an unconditional yes counts as a yes', () => {
     'sure, remove the rice',
   ])
     assert.equal(parse(s).yes, false, s);
+});
+
+test('reads one set of needs per person', () => {
+  const t = parseTable(
+    "Dinner under 900: Riya is jain and can't eat dairy, Kabir has a nut allergy and wants spicy, I want mild",
+  )!;
+  assert.deepEqual(t.people, [
+    { name: 'Riya', diet: 'jain', avoid_allergens: ['dairy'] },
+    { name: 'Kabir', avoid_allergens: ['peanut', 'tree_nut'], min_spice: 3 },
+  ]);
+  assert.deepEqual(t.me, { max_spice: 1 });
+  assert.equal(t.lead.maxTotal, 900);
+  assert.deepEqual(parseTable('Table for 2. Ma: vegetarian, no gluten, mild.')!.people, [
+    { name: 'Ma', diet: 'veg', avoid_allergens: ['gluten'], max_spice: 1 },
+  ]);
+  for (const s of [
+    'I am jain, something spicy',
+    'biryani under 300, no peanuts',
+    'the paneer is too spicy, make it mild',
+    'Order: masala dosa',
+  ])
+    assert.equal(parseTable(s), null, s);
 });

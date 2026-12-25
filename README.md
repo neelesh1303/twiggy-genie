@@ -8,17 +8,34 @@ Order food by chatting, from the Genie web app or any AI assistant that supports
 
 ## Contents
 
-[What is included](#what-is-included) · [Quick start](#quick-start) · [Connect an LLM](#connect-an-llm) · [Test token](#get-a-test-token) · [Connect a client](#connect-a-client) · [MCP tools](#mcp-tools) · [Eval results](#eval-results) · [Project structure](#project-structure) · [Deploy](#deploy) · [Architecture](ARCHITECTURE.md)
+[What is included](#what-is-included) · [Feed the Table](#feed-the-table) · [Quick start](#quick-start) · [Connect an LLM](#connect-an-llm) · [Test token](#get-a-test-token) · [Connect a client](#connect-a-client) · [MCP tools](#mcp-tools) · [Eval results](#eval-results) · [Project structure](#project-structure) · [Deploy](#deploy) · [Architecture](ARCHITECTURE.md)
 
 ## What is included
 
 - **Commerce API**: accounts, restaurants, menus, carts, orders and an order simulator.
-- **MCP server** at `/mcp`: 11 tools over Streamable HTTP, with one bearer token per user.
+- **MCP server** at `/mcp`: 13 tools over Streamable HTTP, with one bearer token per user.
 - **Genie web agent**: uses the same MCP tools and shows its tool calls, a live cart and live order tracking.
 - **Safety in code**: one diet and allergy check used everywhere, single-use order confirmations, and a second confirmation above ₹2,000 or over budget.
+- **Feed the Table**: one order for people with different diets, allergies and spice limits. [See below](#feed-the-table).
 - **Extras**: voice input and output (Chrome or Edge), group orders by link, suggestions from time of day and weather, and "my usual" from past orders.
 
 **Stack:** TypeScript on Node.js, Express 5, Postgres (embedded PGlite for local use), the official MCP SDK, and plain HTML, CSS and JavaScript.
+
+## Feed the Table
+
+Group ordering usually means a shared cart: someone picks a restaurant, and each person searches the menu for something they can eat. Feed the Table starts from the people instead.
+
+> Dinner under 900: Riya is jain and can't eat dairy, Kabir has a nut allergy and wants spicy, I want mild
+
+![Three restaurants that suit everyone, with a dish chosen for each person](docs/feed-the-table.png)
+
+- It checks every open restaurant in the city and keeps those with a safe dish for **every** person.
+- It picks a dish per person and ranks plans by the lowest-rated dish, so nobody is left with a poor choice.
+- Over budget, it moves to cheaper dishes where the least rating is lost per rupee saved.
+- If nothing works, it says whose needs are hardest to match, or the cheapest total that would work.
+- Adding a plan checks each dish against its own eater again. If one fails, nothing is added. The usual preview and "yes" still apply.
+
+It works from the **Feed the table** button, in chat, and in any MCP client through `plan_group_meal` and `add_group_meal`.
 
 ## Quick start
 
@@ -97,7 +114,7 @@ npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport 
 | `place_order` | `confirmation_id` | Above ₹2,000 or over budget it returns `SECOND_CONFIRMATION_REQUIRED` with a new id. |
 | `track_order`, `cancel_order` | `order_id` | Cancel works until the order is `PREPARING`. |
 
-Extra: `update_cart_item`, `clear_cart`, `get_past_orders`. Failures return `isError: true` and `{"error":{"code","message"}}` as text.
+Extra: `plan_group_meal`, `add_group_meal`, `update_cart_item`, `clear_cart`, `get_past_orders`. Failures return `isError: true` and `{"error":{"code","message"}}` as text.
 
 ## Eval results
 

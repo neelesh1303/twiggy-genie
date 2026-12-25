@@ -1,5 +1,6 @@
 import { dishArt, lamp, scooter } from './art.js';
 import { builder } from './builder.js';
+import { tableCards, tableDialog } from './table.js';
 import { $, api, calm, chillies, confetti, countTo, el, rupees, vegMark } from './ui.js';
 
 const ALLERGENS = {
@@ -142,6 +143,8 @@ const bubble = (who, text = '') => {
 
 const DOING = {
   search_restaurants: 'Searching kitchens',
+  plan_group_meal: 'Matching everyone at the table',
+  add_group_meal: 'Adding a dish for each person',
   get_menu: 'Reading the menu',
   add_to_cart: 'Adding to cart',
   update_cart_item: 'Updating the cart',
@@ -204,7 +207,13 @@ function ticket({ cart, reasons }) {
         'ul',
         {},
         cart.items.map((i) =>
-          el('li', {}, dishArt(i.name), el('span', {}, `${i.quantity} × ${i.name}`), el('b', {}, rupees(i.line_total))),
+          el(
+            'li',
+            {},
+            dishArt(i.name),
+            el('span', {}, `${i.quantity} × ${i.name}${i.added_by.length ? ` for ${i.added_by.join(', ')}` : ''}`),
+            el('b', {}, rupees(i.line_total)),
+          ),
         ),
       ),
       el('footer', {}, el('span', {}, `To ${cart.delivery_address}`), el('b', {}, rupees(cart.total))),
@@ -254,7 +263,7 @@ async function send(message) {
   sending = true;
   toggleBuilder(false);
   quickReplies();
-  log.querySelectorAll('.options button').forEach((b) => {
+  log.querySelectorAll('.options button, .tables button').forEach((b) => {
     b.disabled = true;
   });
   bubble('user', message);
@@ -290,13 +299,17 @@ async function send(message) {
         else if (e.type === 'preview') {
           ticket(e);
           inTicket = true;
-        } else if (e.type === 'options') {
+        } else if (e.type === 'options' || e.type === 'tables') {
           if (reply)
             reply.textContent = reply.textContent
               .replace(/^\d\. .*\n?/gm, '')
               .replace('Which one should I add?', '')
               .trim();
-          optionCards(e.options);
+          if (e.type === 'options') optionCards(e.options);
+          else {
+            log.append(tableCards(e.plans, DIETS, send));
+            scroll();
+          }
         } else if (e.type === 'second_ask')
           quickReplies([`Yes, really order ${rupees(e.total)}`, 'yes', 'go'], ['No, stop', 'no']);
         else if (e.type === 'order') {
@@ -338,6 +351,9 @@ $('#build-btn').onclick = () => {
   toggleBuilder($('#builder').hidden);
   scroll();
 };
+
+const openTable = tableDialog({ diets: DIETS, allergens: ALLERGENS, send });
+$('#table-btn').onclick = openTable;
 
 async function greet() {
   quickReplies();
@@ -408,7 +424,7 @@ function renderCart(c) {
               { class: 'dish' },
               el('span', {}, vegMark(i.veg_type), i.name),
               chillies(i.spice_level),
-              i.added_by.length ? el('small', {}, `Added by ${i.added_by.join(', ')}`) : null,
+              i.added_by.length ? el('small', {}, `For ${i.added_by.join(', ')}`) : null,
             ),
             el(
               'div',
@@ -727,7 +743,7 @@ async function openApp() {
   $('#app').hidden = false;
   clearInterval(demoTimer);
   showProfile();
-  builder($('#builder'), send);
+  builder($('#builder'), send, openTable);
   await refreshCart();
   const { history } = await api('GET', '/api/chat');
   if (history.length) {

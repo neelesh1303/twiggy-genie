@@ -20,7 +20,7 @@ const NO_LIMIT = 700;
 const ANY_TIME = 75;
 
 /** Turns taps and sliders into a sentence and counts matching dishes live. */
-export function builder(root, send) {
+export function builder(root, send, openTable) {
   const pick = { craving: null, spice: SPICE[1], price: 400, time: 45 };
   let request = 0;
   let timer;
@@ -124,6 +124,12 @@ export function builder(root, send) {
       time.box,
     ),
     el('div', { class: 'cast' }, line, go),
+    el(
+      'p',
+      { class: 'together' },
+      'Eating together with different diets or allergies? ',
+      el('button', { onclick: openTable }, 'Feed the table'),
+    ),
   );
   update();
 }

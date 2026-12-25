@@ -7,6 +7,7 @@ import { dishVocabulary } from '../services/catalog.ts';
 import { runLlm, type Usage } from './llm.ts';
 import { isVague, parse } from './parse.ts';
 import { runRules } from './rules.ts';
+import { parseTable, pickedPlan, tableText } from './table.ts';
 import { newState, ToolHost, type Emit, type State } from './tools.ts';
 
 const busy = new Set<string>();
@@ -30,7 +31,12 @@ const why = (reasons: string[], budget: number | null) =>
     .join(' and ');
 
 function previewText(cart: CartView, reasons: string[]): string {
-  const lines = cart.items.map((i) => `• ${i.quantity} × ${i.name}, ₹${i.line_total}`).join('\n');
+  const lines = cart.items
+    .map(
+      (i) =>
+        `• ${i.quantity} × ${i.name}${i.added_by.length ? ` (for ${i.added_by.join(', ')})` : ''}, ₹${i.line_total}`,
+    )
+    .join('\n');
   const warn = reasons.length ? `\nNote: this is ${why(reasons, cart.budget)}, so I will ask you twice.` : '';
   const ask = 'Shall I place it? Reply "yes" to order.';
   return `Your cart from ${cart.restaurant!.name}:\n${lines}\nTotal ₹${cart.total}, about ${cart.eta_minutes} min, to ${cart.delivery_address}.${warn}\n${ask}`;
@@ -46,10 +52,12 @@ export async function chat(db: Db, user: User, message: string, emit: Emit): Pro
   try {
     const state = await loadState(db, user.id);
     const oldOptions = state.options;
-    const p = parse(message);
+    const oldTables = state.tables;
+    const table = parseTable(message);
+    const p = table?.lead ?? parse(message);
 
     state.avoid = [...new Set([...state.avoid, ...p.avoid])];
-    state.unverifiable = p.unverifiable;
+    state.unverifiable = table?.unverifiable ?? p.unverifiable;
     if (p.maxTotal) state.maxTotal = p.maxTotal;
     if (p.noLimit) state.maxTotal = null;
 
@@ -62,28 +70,51 @@ export async function chat(db: Db, user: User, message: string, emit: Emit): Pro
       emit({ type: 'text', delta });
     };
 
-    host = new ToolHost(state, emit, p.yes);
+    host = new ToolHost(state, emit, p.yes && !table);
     await host.connect(db, user);
     let mode = llmEnabled() ? 'llm' : 'rules';
 
-    if (state.pending && p.yes) {
+    if (state.pending && p.yes && !table) {
       mode = 'gate';
       const r = await host.call('place_order');
       if (!r.ok && !host.secondAsk) {
         write(r.message!);
         if (r.code !== 'CART_EMPTY') await preview(host);
       }
-    } else if (state.pending && p.no && !p.noLimit && p.text.split(' ').length <= 3) {
+    } else if (state.pending && p.no && !table && !p.noLimit && p.text.split(' ').length <= 3) {
       mode = 'gate';
       state.pending = null;
       write('Okay, not ordering. Your cart is unchanged. What should I change?');
     } else {
       state.pending = null;
-      if (p.unverifiable.length)
+      const chosen = oldTables[table ? -1 : pickedPlan(p, oldTables.length)];
+      state.tables = [];
+      if (state.unverifiable.length)
         write(
-          `I can't check for ${p.unverifiable.join(' or ')}: Twiggy's menu data doesn't label it. Please confirm with the restaurant.`,
+          `I can't check for ${state.unverifiable.join(' or ')}: Twiggy's menu data doesn't label it. Please confirm with the restaurant.`,
         );
-      if (mode === 'llm') {
+      if (table) {
+        mode = 'table';
+        const r = await host.call('plan_group_meal', {
+          people: table.people,
+          ...(Object.keys(table.me).length && { my_preferences: table.me }),
+          ...(p.cuisine && { cuisine: p.cuisine }),
+          ...(p.maxEta && { max_eta_minutes: p.maxEta }),
+        });
+        write(r.ok ? tableText(r.data, table.people.length, state.maxTotal) : r.message!);
+      } else if (chosen) {
+        mode = 'table';
+        const r = await host.call('add_group_meal', {
+          meals: chosen.meals.map((m: any) => ({
+            name: m.name,
+            diet: m.diet,
+            avoid_allergens: m.avoid_allergens,
+            dish_id: m.dish.dish_id,
+          })),
+          replace_cart: true,
+        });
+        write(r.ok ? `Added a dish for each of you from ${chosen.restaurant}.` : r.message!);
+      } else if (mode === 'llm') {
         try {
           const mustAsk = !state.asked && !state.options.length && isVague(p);
           reply += await runLlm(user, state, message, host, emit, usage, mustAsk);
@@ -105,6 +136,7 @@ export async function chat(db: Db, user: User, message: string, emit: Emit): Pro
     }
 
     if (state.options !== oldOptions && state.options.length) emit({ type: 'options', options: state.options });
+    if (state.tables !== oldTables && state.tables.length) emit({ type: 'tables', plans: state.tables });
     if (host.secondAsk) {
       emit({ type: 'second_ask', total: host.secondAsk.total });
       write(
@@ -115,7 +147,7 @@ export async function chat(db: Db, user: User, message: string, emit: Emit): Pro
       const o = host.placedOrder;
       write(`Order placed with ${o.restaurant}: ₹${o.total}, arriving in about ${o.eta_minutes} min.`);
       emit({ type: 'order', order: o });
-      Object.assign(state, { maxTotal: null, options: [], asked: null, quantity: null });
+      Object.assign(state, { maxTotal: null, options: [], tables: [], asked: null, quantity: null });
     }
 
     state.history = [

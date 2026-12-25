@@ -31,6 +31,7 @@ export interface State {
   maxTotal: number | null;
   pending: Pending | null;
   options: Option[];
+  tables: any[];
   asked: string | null;
   quantity: number | null;
 }
@@ -41,11 +42,13 @@ export const newState = (): State => ({
   maxTotal: null,
   pending: null,
   options: [],
+  tables: [],
   asked: null,
   quantity: null,
 });
 
-const MUTATES = new Set(['add_to_cart', 'update_cart_item', 'clear_cart']);
+const LIMITED = new Set(['search_restaurants', 'get_menu', 'add_to_cart', 'plan_group_meal', 'add_group_meal']);
+const MUTATES = new Set(['add_to_cart', 'add_group_meal', 'update_cart_item', 'clear_cart']);
 
 /** MCP client that applies the conversation limits in code, so a model cannot skip them. */
 export class ToolHost {
@@ -78,11 +81,13 @@ export class ToolHost {
 
   async call(name: string, args: Record<string, any> = {}): Promise<ToolResult> {
     const a = { ...args };
-    if (['search_restaurants', 'get_menu', 'add_to_cart'].includes(name) && this.state.avoid.length) {
+    if (LIMITED.has(name) && this.state.avoid.length) {
       a.avoid_allergens = [
         ...new Set([...(Array.isArray(a.avoid_allergens) ? a.avoid_allergens : []), ...this.state.avoid]),
       ];
     }
+    if (name === 'plan_group_meal' && this.state.maxTotal !== null)
+      a.max_total = Math.min(a.max_total ?? Infinity, this.state.maxTotal);
     if (name === 'preview_order' && this.state.maxTotal !== null)
       a.max_total = Math.min(a.max_total ?? Infinity, this.state.maxTotal);
     if (name === 'place_order') {
@@ -113,6 +118,10 @@ export class ToolHost {
       this.approved = null;
       this.state.pending = null;
       this.emit({ type: 'cart', cart: data });
+    }
+    if (result.ok && name === 'plan_group_meal') {
+      this.state.tables = data.plans;
+      this.state.options = [];
     }
     if (result.ok && name === 'preview_order') {
       this.state.pending = { confirmation_id: data.confirmation_id, total: data.cart.total };
@@ -158,6 +167,8 @@ function summarise(name: string, d: any): string {
       return `${d.total_restaurants} restaurants in ${d.city}${hidden}`;
     case 'get_menu':
       return `${d.dishes.length} dishes at ${d.restaurant.name}${hidden}`;
+    case 'plan_group_meal':
+      return `${d.works_for_everyone} of ${d.checked} restaurants work for everyone`;
     case 'preview_order':
       return `₹${d.cart.total}, confirmation issued`;
     case 'place_order':
