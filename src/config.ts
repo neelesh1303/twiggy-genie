@@ -7,7 +7,7 @@ export const config = {
   port: Number(env.PORT ?? 3000),
   databaseUrl: env.DATABASE_URL || null,
   pgPoolMax: Number(env.PG_POOL_MAX ?? 10),
-  pgliteDir: env.PGLITE_DIR ?? '.data/pg',
+  pgliteDir: env.PGLITE_DIR ?? (env.VERCEL ? '/tmp/twiggy' : '.data/pg'),
   simSpeed: Number(env.SIM_SPEED ?? 10),
   confirmTtlSeconds: Number(env.CONFIRM_TTL_SECONDS ?? 600),
   enforceOpenHours: env.ENFORCE_OPEN_HOURS === 'true',

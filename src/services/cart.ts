@@ -9,7 +9,6 @@ import { getRestaurant } from './catalog.ts';
 
 const MAX_QTY = 50;
 
-/** Locks the cart row so concurrent edits and orders run one after another. */
 export async function lockCart(q: Queryable, userId: string) {
   await q.query('INSERT INTO carts (user_id) VALUES ($1) ON CONFLICT DO NOTHING', [userId]);
   const [c] = await q.query<{ restaurant_id: string | null; avoid: Allergen[] }>(
@@ -62,7 +61,7 @@ export async function viewCart(q: Queryable, user: User) {
 }
 export type CartView = Awaited<ReturnType<typeof viewCart>>;
 
-/** Fingerprints what the user approved: dishes, prices, address and safety profile. */
+/** Makes a hash of what the user approved: dishes, prices, address, diet and allergies. */
 export function cartHash(user: User, cart: CartView): string {
   return createHash('sha256')
     .update(

@@ -92,7 +92,6 @@ export async function signup(q: Queryable, input: z.infer<typeof signupSchema>):
 
 const DUMMY = `${'00'.repeat(16)}:${'00'.repeat(64)}`;
 
-/** Hashes even for unknown emails so response time does not reveal which accounts exist. */
 export async function login(q: Queryable, email: string, password: string): Promise<User> {
   const [row] = await q.query(`SELECT password_hash FROM users WHERE email = $1`, [email]);
   const ok = await verifyPassword(password, row?.password_hash ?? DUMMY);

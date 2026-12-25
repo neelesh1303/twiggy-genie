@@ -223,7 +223,7 @@ export function createApp(db: Db) {
   app.get('/api/suggestions', requireUser, async (_req, res) => {
     res.json(await suggestions(me(res), CITIES[me(res).city]));
   });
-  app.post('/api/chat', requireUser, async (req, res) => {
+  app.post('/api/chat', limit(300), requireUser, async (req, res) => {
     const { message } = z.object({ message: z.string().trim().min(1).max(1000) }).parse(req.body);
     const send = sse(res);
     try {

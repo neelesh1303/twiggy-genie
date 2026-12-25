@@ -50,7 +50,7 @@ export const newState = (): State => ({
 const LIMITED = new Set(['search_restaurants', 'get_menu', 'add_to_cart', 'plan_group_meal', 'add_group_meal']);
 const MUTATES = new Set(['add_to_cart', 'add_group_meal', 'update_cart_item', 'clear_cart']);
 
-/** MCP client that applies the conversation limits in code, so a model cannot skip them. */
+/** Calls the MCP tools and applies the user's limits in code, so a model cannot skip them. */
 export class ToolHost {
   calls = 0;
   mutated = false;

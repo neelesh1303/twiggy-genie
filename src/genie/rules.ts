@@ -25,7 +25,6 @@ function toOptions(search: any): Option[] {
     })),
   );
 }
-/** Picks options that differ by dish rather than sizes of the same one. */
 function varied(opts: Option[], n = 3): Option[] {
   const seen = new Set<string>();
   return opts
@@ -298,7 +297,6 @@ export async function runRules(
   }
 }
 
-/** Sorts by rating and puts desserts last unless they were asked for. */
 function rank(opts: any[], p: Parsed, sweetIsFine: boolean): Option[] {
   const score = (o: any) =>
     o.rating -

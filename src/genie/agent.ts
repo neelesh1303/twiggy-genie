@@ -42,7 +42,7 @@ function previewText(cart: CartView, reasons: string[]): string {
   return `Your cart from ${cart.restaurant!.name}:\n${lines}\nTotal ₹${cart.total}, about ${cart.eta_minutes} min, to ${cart.delivery_address}.${warn}\n${ask}`;
 }
 
-/** Runs one user turn: code gates decide first, then the MCP server, then the model. */
+/** Handles one chat message: safety rules in code run first, then the model or the rules planner. */
 export async function chat(db: Db, user: User, message: string, emit: Emit): Promise<void> {
   if (busy.has(user.id)) throw new AppError('BUSY', 'I am still working on your last message.', 409);
   busy.add(user.id);

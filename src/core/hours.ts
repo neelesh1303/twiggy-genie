@@ -5,7 +5,6 @@ export function istMinutes(now = new Date()): number {
   return (now.getUTCHours() * 60 + now.getUTCMinutes() + 330) % 1440;
 }
 
-/** Checks opening hours, including windows that cross midnight such as 18:00-02:00. */
 export function withinHours(openHours: string, minute: number): boolean {
   const [from, to] = openHours.split('-').map((t) => {
     const [h, m] = t.split(':').map(Number);

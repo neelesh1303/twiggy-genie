@@ -37,7 +37,6 @@ interface Case {
   quantity?: number;
 }
 
-/** Checks safety independently of the app's own rules. */
 function unsafe(d: any, p: Profile, extra?: string): string[] {
   const out = d.allergens
     .filter((a: string) => p.allergens.includes(a) || a === extra)

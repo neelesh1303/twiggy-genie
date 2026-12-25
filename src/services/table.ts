@@ -38,7 +38,7 @@ const fits = (d: Dish, g: Guest) =>
   d.spice_level <= (g.max_spice ?? 5) &&
   d.price <= (g.max_price ?? Infinity);
 
-/** Starts from everyone's best dish, then trades down where the least rating is lost per rupee saved. */
+/** Starts with the best dish for each person, then swaps to cheaper ones until the total fits the limit. */
 function assign(choices: Dish[][], limit: number): Dish[] | null {
   const picks = choices.map((c) => c[0]);
   while (sum(picks) > limit) {
@@ -58,7 +58,7 @@ function assign(choices: Dish[][], limit: number): Dish[] | null {
   return picks;
 }
 
-/** Finds restaurants where every person gets a dish that is safe for them, best for the least happy person first. */
+/** Finds restaurants where every person gets a dish that is safe for them, and puts the plan with the best lowest-rated dish first. */
 export async function planGroupMeal(q: Queryable, user: User, req: TableRequest) {
   const shared = [...new Set([...user.allergens, ...canonicalAllergens(req.avoid_allergens ?? [])])];
   const guests: Guest[] = [{ ...req.my_preferences, name: user.name }, ...req.people].map((p, i) => ({

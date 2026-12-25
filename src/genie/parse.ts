@@ -65,7 +65,6 @@ const CUISINES: [RegExp, string][] = [
   [/\bsea ?food\b/, 'Seafood'],
 ];
 
-/** True when a message gives nothing to search on, such as "something nice". */
 export function isVague(p: Parsed): boolean {
   const usable =
     p.cuisine || p.spicy || p.mild || p.jain || p.vegOnly || p.nonVeg || p.maxTotal || p.maxEta || p.avoid.length;

@@ -12,7 +12,6 @@ export const restaurants: Restaurant[] = load('restaurants');
 export const dishes: Dish[] = load('dishes');
 export const restaurantOf = (d: Dish) => restaurants.find((r) => r.id === d.restaurant_id)!;
 
-/** Starts the real HTTP app on a random port with in-memory Postgres. */
 export async function boot() {
   config.authRateLimit = 1000;
   Object.assign(config.llm, { baseUrl: '', apiKey: '', model: '' });

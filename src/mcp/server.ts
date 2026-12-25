@@ -117,7 +117,6 @@ const fail = (code: string, message: string, details: Record<string, unknown> = 
   isError: true,
   content: [{ type: 'text', text: JSON.stringify({ error: { code, message, ...details } }) }],
 });
-/** Converts expected failures into MCP tool errors with stable codes. */
 async function run(fn: () => Promise<CallToolResult | Record<string, unknown>>): Promise<CallToolResult> {
   try {
     const out = await fn();
@@ -129,7 +128,6 @@ async function run(fn: () => Promise<CallToolResult | Record<string, unknown>>):
   }
 }
 
-/** Builds a server bound to one authenticated user; no tool accepts a user id. */
 export function buildMcpServer(db: Db, user: User): McpServer {
   const s = new McpServer({ name: 'twiggy', version: '1.0.0' }, { instructions: INSTRUCTIONS });
   const read = { readOnlyHint: true, openWorldHint: false };

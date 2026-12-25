@@ -121,7 +121,6 @@ async function seed(db: Db) {
   });
 }
 
-/** Opens Postgres when a URL is given, otherwise embedded Postgres with the same SQL. */
 export async function openDb(opts: { url?: string | null; dir?: string | null }): Promise<Db> {
   const db = opts.url ? await openPostgres(opts.url) : await openPglite(opts.dir ?? null);
   await seed(db);

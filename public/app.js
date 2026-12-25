@@ -221,7 +221,7 @@ function ticket({ cart, reasons }) {
         ? el(
             'p',
             { class: 'warn' },
-            `${reasons.includes('above_2000') ? 'Above ₹2,000' : ''}${reasons.length > 1 ? ' and ' : ''}${reasons.includes('over_budget') ? `over your ${rupees(cart.budget)} budget` : ''}. Genie will ask you twice.`,
+            `This is ${reasons.map((r) => (r === 'over_budget' ? `over your ${rupees(cart.budget)} budget` : 'above ₹2,000')).join(' and ')}, so Genie will ask you twice.`,
           )
         : null,
     ),
@@ -536,7 +536,6 @@ function follow(order) {
     if (o.status === 'DELIVERED' || o.status === 'CANCELLED') orderStream.close();
   };
 }
-/** Updates the tracker in place so the scooter glides between statuses. */
 function renderOrder(o) {
   const at = STEPS.findIndex(([s]) => s === o.status);
   const box = $('#tracker');

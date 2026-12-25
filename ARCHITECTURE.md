@@ -15,7 +15,7 @@ Claude / Cursor / Inspector          Genie web app            Friend with a grou
                         Postgres (Neon in production, PGlite locally)
 ```
 
-One process, one language (TypeScript, run directly by Node). REST and MCP are thin layers over the same services, so a rule written once applies everywhere.
+One process, one language (TypeScript, run directly by Node). The web API and the MCP server use the same services, so a rule written once applies everywhere.
 
 | Folder | Responsibility |
 |---|---|
@@ -54,7 +54,7 @@ If the LLM provider fails before changing the cart, the rules planner answers in
 
 ## Prompt injection
 
-Descriptions are cleaned by pattern (`sanitize.ts`), which removes every injection in the dataset. Patterns can be bypassed, so safety does not depend on them: the table above holds even if the model believes the text.
+Some restaurant descriptions contain hidden instructions for the AI. `sanitize.ts` removes all of them in this dataset. New wording could get past it, so safety does not depend on it. The rules in the table above still apply even if the model believes the text.
 
 ## Feed the Table
 
@@ -73,7 +73,7 @@ Passwords use scrypt. Tokens are random and stored as SHA-256 hashes. Cookies ar
 ## Known limits
 
 - Bearer tokens only. Claude.ai's web connectors expect OAuth, which is the next step.
-- Rate limits and the per-user chat lock are kept in memory, so they apply per instance.
+- Rate limits and the one-message-at-a-time chat lock are kept in memory, so each running copy of the app has its own.
 - Addresses are not geocoded.
 - Group links apply the host's diet and allergies, not each friend's. Feed the Table checks each person.
 - The account holder's diet covers the whole order, so a vegetarian's table is all vegetarian.

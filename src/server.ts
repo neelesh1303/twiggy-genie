@@ -1,9 +1,11 @@
+import type { Express } from 'express';
 import { config, llmEnabled } from './config.ts';
 import { openDb } from './db.ts';
 import { createApp } from './http/app.ts';
 
 const db = await openDb({ url: config.databaseUrl, dir: config.pgliteDir });
-const server = createApp(db).listen(config.port, () => {
+const app: Express = createApp(db);
+const server = app.listen(config.port, () => {
   console.log(
     `Twiggy on http://localhost:${config.port}  (MCP: /mcp, agent: ${llmEnabled() ? config.llm.model : 'rules planner'})`,
   );
@@ -17,3 +19,5 @@ const stop = () => {
 };
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);
+
+export default app;

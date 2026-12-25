@@ -123,7 +123,7 @@ export function schedule(o: Pick<OrderRow, 'prep_minutes' | 'travel_minutes'>): 
     ['DELIVERED', Math.max(o.prep_minutes, 6) + o.travel_minutes],
   ];
 }
-/** Derives order status from elapsed time, so the simulator needs no background worker. */
+/** Works out the order status from the time passed, so no background job is needed. */
 async function advance(q: Queryable, o: OrderRow): Promise<OrderRow> {
   if (o.status === 'DELIVERED' || o.status === 'CANCELLED') return o;
   const steps = schedule(o);
@@ -199,7 +199,6 @@ export function cancelOrder(db: Db, user: User, orderId: string) {
   });
 }
 
-/** Returns recent orders and the most repeated dish, optionally for one restaurant. */
 export async function pastOrders(q: Queryable, user: User, restaurantName?: string) {
   const like = restaurantName ? `%${restaurantName.replace(/[%_\\]/g, '')}%` : null;
   const orders = await q.query(

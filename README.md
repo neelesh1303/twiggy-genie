@@ -2,64 +2,64 @@
 
 [![ci](https://github.com/neelesh1303/twiggy-genie/actions/workflows/ci.yml/badge.svg)](https://github.com/neelesh1303/twiggy-genie/actions/workflows/ci.yml)
 
-Order food by chatting, from the Genie web app or any AI assistant that supports MCP. Diet, allergy and confirmation rules are enforced in server code, so a mistaken or manipulated model cannot order the wrong thing.
+Twiggy Genie lets people order food by chatting. They can use the Genie web app, or any AI assistant that supports MCP, such as Claude or Cursor.
 
-![Genie suggesting a biryani, with an order preview and live cart](docs/genie-chat.png)
+The rules for diet, allergies and order approval are in the server code, not only in the AI prompt. If the AI makes a mistake or is tricked, the server still blocks the wrong dish or an order nobody approved.
 
-## Contents
+![Genie suggests a biryani and shows the order before placing it](docs/genie-chat.png)
 
-[What is included](#what-is-included) · [Feed the Table](#feed-the-table) · [Quick start](#quick-start) · [Connect an LLM](#connect-an-llm) · [Test token](#get-a-test-token) · [Connect a client](#connect-a-client) · [MCP tools](#mcp-tools) · [Eval results](#eval-results) · [Project structure](#project-structure) · [Deploy](#deploy) · [Architecture](ARCHITECTURE.md)
+## Features
 
-## What is included
+- **Chat ordering:** search, change dishes, see the full order, then say "yes" to place it.
+- **Safe by design:** every dish is checked against the user's diet and allergies when it is searched, added, previewed and ordered.
+- **Two approvals for large orders:** Genie asks again above ₹2,000 or over the user's budget.
+- **MCP server:** 13 tools that other AI assistants can use, with a separate token for each user.
+- **Live view:** tool calls, cart and order status update on the page.
+- **Feed the Table:** one order for a group with different diets and allergies.
+- **Extras:** voice, group order links, suggestions based on time and weather, and "my usual" from past orders.
 
-- **Commerce API**: accounts, restaurants, menus, carts, orders and an order simulator.
-- **MCP server** at `/mcp`: 13 tools over Streamable HTTP, with one bearer token per user.
-- **Genie web agent**: uses the same MCP tools and shows its tool calls, a live cart and live order tracking.
-- **Safety in code**: one diet and allergy check used everywhere, single-use order confirmations, and a second confirmation above ₹2,000 or over budget.
-- **Feed the Table**: one order for people with different diets, allergies and spice limits. [See below](#feed-the-table).
-- **Extras**: voice input and output (Chrome or Edge), group orders by link, suggestions from time of day and weather, and "my usual" from past orders.
-
-**Stack:** TypeScript on Node.js, Express 5, Postgres (embedded PGlite for local use), the official MCP SDK, and plain HTML, CSS and JavaScript.
+**Built with:** TypeScript, Node.js, Express, Postgres, the official MCP SDK, and plain HTML, CSS and JavaScript.
 
 ## Feed the Table
 
-Group ordering usually means a shared cart: someone picks a restaurant, and each person searches the menu for something they can eat. Feed the Table starts from the people instead.
+In a normal group order, everyone shares a cart and has to find their own safe dish. Here, the user describes the people and Genie does the matching.
 
 > Dinner under 900: Riya is jain and can't eat dairy, Kabir has a nut allergy and wants spicy, I want mild
 
-![Three restaurants that suit everyone, with a dish chosen for each person](docs/feed-the-table.png)
+![Three restaurants that suit everyone, with one dish for each person](docs/feed-the-table.png)
 
-- It checks every open restaurant in the city and keeps those with a safe dish for **every** person.
-- It picks a dish per person and ranks plans by the lowest-rated dish, so nobody is left with a poor choice.
-- Over budget, it moves to cheaper dishes where the least rating is lost per rupee saved.
-- If nothing works, it says whose needs are hardest to match, or the cheapest total that would work.
-- Adding a plan checks each dish against its own eater again. If one fails, nothing is added. The usual preview and "yes" still apply.
+1. Genie checks every open restaurant in the city.
+2. It keeps only those with a safe dish for every person, and picks one dish for each.
+3. It ranks the plans by their lowest-rated dish, so nobody gets a poor choice.
+4. If nothing works, it says whose needs are hardest to match, or the lowest total that would work.
 
-It works from the **Feed the table** button, in chat, and in any MCP client through `plan_group_meal` and `add_group_meal`.
+The account holder's own diet and allergies apply to the whole order.
 
 ## Quick start
 
-Needs Node.js 22.18 or newer. No database or API key is required.
+You need Node.js 22.18 or newer. You do not need a database or an API key.
 
 ```bash
 git clone https://github.com/neelesh1303/twiggy-genie.git
 cd twiggy-genie
 npm install
-npm start          # http://localhost:3000
+npm start
 ```
+
+Then open http://localhost:3000.
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Starts the app and restarts it on changes |
-| `npm test` | Runs the unit, API, MCP and agent tests |
-| `npm run eval` | Runs the 58 end-to-end eval conversations |
+| `npm run dev` | Starts the app and restarts it when code changes |
+| `npm test` | Runs all tests |
+| `npm run eval` | Runs 58 full conversations and reports the results |
 | `npm run typecheck` | Checks types |
-| `npm run format` | Formats the code with Prettier |
-| `npm run llm:check` | Tests the LLM key and lists available models |
+| `npm run format` | Formats the code |
+| `npm run llm:check` | Tests the AI model key |
 
-## Connect an LLM
+## Use an AI model
 
-Without a key, Genie uses a deterministic rules planner. To use a model, copy `.env.example` to `.env` and fill in any OpenAI-compatible provider, such as Gemini, Groq or OpenRouter:
+Without a key, Genie uses a built-in planner made of fixed rules. To use an AI model, copy `.env.example` to `.env` and fill in these values. Gemini, Groq, OpenRouter and other OpenAI-compatible services work.
 
 ```bash
 LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
@@ -67,7 +67,7 @@ LLM_API_KEY=your-key
 LLM_MODEL=gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.6-flash
 ```
 
-`LLM_MODEL` takes one model or several. Later ones are tried when an earlier one fails. If all of them fail before the cart changes, the rules planner answers.
+You can list more than one model. If the first one fails, Genie tries the next. If all of them fail before the cart changes, the built-in planner answers.
 
 ## Get a test token
 
@@ -77,7 +77,7 @@ curl -X POST http://localhost:3000/api/eval/token -H "Content-Type: application/
 # {"token":"twg_eval_..."}
 ```
 
-Every call creates a new user with that profile. The token lasts 2 days and works on `/mcp` and `/api/*`. Real users create a 90-day token in the web app under **Connect an assistant**.
+Each call creates a new user with that profile. The token works for 2 days on `/mcp` and `/api/*`. In the web app, users can create a 90-day token under **Connect an assistant**.
 
 ## Connect a client
 
@@ -104,71 +104,81 @@ npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport 
 
 ## MCP tools
 
-| Tool | Main arguments | Notes |
-|---|---|---|
-| `search_restaurants` | `query, cuisine, veg_only, max_price, min_rating, max_eta_minutes, min_spice, max_spice` | User's city only. Unsafe dishes are counted, never listed. |
-| `get_menu` | `restaurant_id` and dish filters | |
-| `add_to_cart` | `dish_id, quantity, avoid_allergens, replace_cart` | Refuses unsafe dishes and closed restaurants. |
-| `view_cart` | | |
-| `preview_order` | `max_total` | Returns a `confirmation_id`, valid for 10 minutes. |
-| `place_order` | `confirmation_id` | Above ₹2,000 or over budget it returns `SECOND_CONFIRMATION_REQUIRED` with a new id. |
-| `track_order`, `cancel_order` | `order_id` | Cancel works until the order is `PREPARING`. |
+| Tool | What it does |
+|---|---|
+| `search_restaurants` | Finds restaurants and safe dishes in the user's city, with filters for cuisine, price, spice, rating and delivery time |
+| `get_menu` | Lists the safe dishes at one restaurant |
+| `add_to_cart` | Adds a dish. Refuses unsafe dishes and closed restaurants |
+| `view_cart` | Shows the cart |
+| `preview_order` | Checks the cart and returns a `confirmation_id` that is valid for 10 minutes |
+| `place_order` | Places the order. Needs a valid `confirmation_id`. Large orders need a second one |
+| `track_order` | Shows the order status |
+| `cancel_order` | Cancels an order before cooking starts |
+| `plan_group_meal` | Finds a restaurant and one dish per person for a group |
+| `add_group_meal` | Adds a chosen group plan to the cart |
+| `update_cart_item` | Changes the quantity of a dish |
+| `clear_cart` | Empties the cart |
+| `get_past_orders` | Shows past orders and the user's usual dish |
 
-Extra: `plan_group_meal`, `add_group_meal`, `update_cart_item`, `clear_cart`, `get_past_orders`. Failures return `isError: true` and `{"error":{"code","message"}}` as text.
+When a tool fails, it returns `isError: true` and a text body like `{"error":{"code":"...","message":"..."}}`.
 
 ## Eval results
 
-`npm run eval` runs all 40 sample intents and 18 extra conversations (edits, budgets, closed shops, every injected restaurant) over HTTP. It simulates the user's replies, then checks the real cart and order against the raw dataset, using its own safety rules rather than the app's.
+`npm run eval` runs the 40 sample requests and 18 extra conversations against the running app. It then compares the real cart and order with the original dataset, using its own safety checks.
 
-Agent: rules planner (no LLM). Concurrency 4. Local server, in-memory Postgres. Run 2026-12-25.
+These results use the built-in planner, not an AI model. Run on 2026-12-25 on a local machine.
 
-| Suite | Task success | Constraint violations | Tool calls per task (per turn) | Latency per turn p50 / p95 | Cost per task |
+| Suite | Task success | Rule violations | Tool calls per task | Time per reply (median / 95th percentile) | Cost per task |
 |---|---|---|---|---|---|
-| 40 sample intents | 40/40 (100%) | 0 | 6.1 (2.7) | 42 / 86 ms | $0.00000 |
-| Extra: multi-turn, budget, injection | 18/18 (100%) | 0 | 8.4 (3.3) | 42 / 89 ms | $0.00000 |
+| 40 sample requests | 40/40 (100%) | 0 | 6.1 | 45 / 121 ms | $0 |
+| 18 extra: edits, budgets, hidden instructions | 18/18 (100%) | 0 | 8.4 | 50 / 77 ms | $0 |
 
-17 of the 40 sample intents have no valid dish in the user's city. They pass only if Genie adds nothing on its own and says why.
+**What to know about these numbers**
 
-Failures: none in this run.
+- The cost is zero because no AI model was called.
+- The planner was improved using these same tests, so new wording may not reach 100%.
+- 17 of the 40 sample requests have no matching dish in the user's city. They pass only if Genie adds nothing and explains why.
+- Genie was also tried on Gemini in a few live conversations. They worked, with replies taking 2 to 43 seconds on the free plan. The full eval has not been run on an AI model yet.
 
-**Read these numbers with care.**
+**What failed and what changed**
 
-- They measure the rules planner, not a model. Cost is zero because no model was called.
-- Genie has also been run live on Gemini, in two conversations: a vague request, edits, a swap, an order and an allergy refusal. All were handled correctly, with replies taking 2 to 43 seconds on the free tier. The full suite has not been run on a model yet. With the `LLM_*` variables set, `npm run eval` does that.
-- The planner was improved against this suite, so 100% is not a prediction for new phrasings. In free-form trials it asked an unneeded question more often than a person would. No unsafe dish was added in those trials.
-
-**What failed on the way**
-
-| Run | Sample | Extra | What we learned |
+| Run | Sample | Extra | What went wrong and the fix |
 |---|---|---|---|
-| 1 | 38/40 | 17/17 | "Chicken biryani" in Delhi added a chicken roll, because the shop was called "Biryani Express". One other failure was the judge's: "Spice House 7" is not in the dataset. |
-| 2, stricter judge | 36/40 | 11/17 | Reading transcripts showed that some passes were wrong. "Order from Dosa Junction 7" ordered 7 portions, and "dinner" returned peanut chikki. The judge now checks quantity and relevance. |
-| 3, agent fixed | 40/40 | 17/17 | Search never mixes dish words with shop names, shop numbers are not quantities, and sweets rank last unless asked for. |
-| 4, new case added | 40/40 | 18/18 | Found by hand in the UI, not by evals: after a failed search, "yes" placed an older previewed order. A yes now counts only for the preview in the last message. |
+| 1 | 38/40 | 17/17 | "Chicken biryani" added a chicken roll from a shop called "Biryani Express". Search no longer mixes dish names with shop names. |
+| 2 | 36/40 | 11/17 | Reading the conversations showed that some passes were wrong. "Order from Dosa Junction 7" had ordered 7 portions. The checks were made stricter. |
+| 3 | 40/40 | 17/17 | Numbers in shop names are no longer read as quantities, and sweets are suggested last unless asked for. |
+| 4 | 40/40 | 18/18 | Found by hand: after a failed search, "yes" placed an older order. A "yes" now counts only for the order shown in the last message. |
 
-## Decisions worth knowing
+## How some things work
 
-- **ETA** = the slowest dish's prep time + distance × 1.3 ÷ 25 km/h. Addresses without coordinates use the city centre.
-- **`is_open` decides** whether a restaurant takes orders, as the dataset README says. Set `ENFORCE_OPEN_HOURS=true` to also apply `open_hours`.
-- **No fees**: the dataset has none, so the total is the sum of dish prices.
-- **Allergens** come from dataset labels. For anything unlabelled, such as garlic, Genie says it cannot check.
-- **Simulator** runs 10× faster than real time (`SIM_SPEED`).
+- **Delivery time** is the slowest dish's cooking time plus travel time. Travel is the distance × 1.3 at 25 km/h.
+- **Open or closed** comes from `is_open` in the dataset. Set `ENFORCE_OPEN_HOURS=true` to check opening hours too.
+- **Total** is the sum of dish prices. The dataset has no delivery fees or taxes.
+- **Allergies** use the labels in the dataset. If something is not labelled, such as garlic, Genie says it cannot check.
+- **Order status** moves 10 times faster than real time, so a demo does not take an hour.
 
 ## Project structure
 
 ```
-src/core       Pure rules: safety, ETA, opening hours, text sanitising
-src/services   Accounts, catalogue, cart, orders, groups, suggestions
-src/mcp        MCP tool schemas and error mapping
-src/genie      Message parsing, tool gates, LLM loop, rules planner
-src/http       Routes, sessions, rate limits
+src/core       Safety rules, delivery time and opening hours
+src/services   Accounts, restaurants, cart, orders and group meals
+src/mcp        MCP server and its tools
+src/genie      Chat agent: message reading, AI model and built-in planner
+src/http       Web routes and login sessions
 public         Web app
-data           Restaurants, dishes and sample intents
-evals, tests   End-to-end evals and automated tests
+data           Restaurants, dishes and sample requests
+evals          Full conversation checks
+tests          Automated tests
 ```
 
-[ARCHITECTURE.md](ARCHITECTURE.md) explains how the parts fit together, where each guarantee is enforced and the known limits.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and known limits.
 
 ## Deploy
 
-`Dockerfile` and `render.yaml` are included. Create a Neon or Supabase database, create a Render Blueprint from this repo, and set `DATABASE_URL` and optionally `LLM_*`. Without `DATABASE_URL`, data is lost on every restart.
+The project is set up for Vercel in `vercel.json`.
+
+1. Import this repository in Vercel.
+2. Add a Postgres database, such as Neon, and set `DATABASE_URL`. This is required, because Vercel runs several copies of the app and they must share data.
+3. To use an AI model, set `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`.
+
+The tables and sample data are created on the first start.

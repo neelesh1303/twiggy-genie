@@ -58,7 +58,6 @@ export function parseTable(message: string): Table | null {
   };
 }
 
-/** Words the result of a group plan, including who makes it impossible and what would help. */
 export function tableText(d: any, asked: number, maxTotal: number | null): string {
   if (d.plans.length) {
     const lines = d.plans.map(
@@ -77,7 +76,6 @@ export function tableText(d: any, asked: number, maxTotal: number | null): strin
   }`;
 }
 
-/** Reads which listed plan the user chose, or -1. */
 export function pickedPlan(p: Parsed, count: number): number {
   const nth = /^(?:the\s+)?(?:option\s+)?(1|2|3|first|second|third)\b(?:\s+one)?\W*$/.exec(p.text)?.[1];
   const i = nth ? { 1: 0, 2: 1, 3: 2, first: 0, second: 1, third: 2 }[nth]! : count === 1 && p.yes ? 0 : -1;
