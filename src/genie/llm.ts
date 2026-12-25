@@ -107,6 +107,13 @@ function forModel(name: string, data: any): unknown {
   return data;
 }
 
+/** Some providers send parallel tool calls without an index, so a new id or name starts a new call. */
+function slotFor(calls: any[], tc: any): number {
+  const same = tc.id ? calls.findIndex((c) => c?.id === tc.id) : -1;
+  if (same >= 0) return same;
+  return tc.id || tc.function?.name ? calls.length : Math.max(0, calls.length - 1);
+}
+
 /** Streams one chat completion and assembles its text and tool calls from the chunks. */
 async function callModel(
   model: string,
@@ -117,7 +124,7 @@ async function callModel(
 ): Promise<Msg> {
   const res = await fetch(`${config.llm.baseUrl}/chat/completions`, {
     method: 'POST',
-    signal: AbortSignal.timeout(25_000),
+    signal: AbortSignal.timeout(12_000),
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.llm.apiKey}` },
     body: JSON.stringify({
       model,
@@ -150,8 +157,8 @@ async function callModel(
         content += delta.content;
         onText(delta.content);
       }
-      for (const [pos, tc] of (delta?.tool_calls ?? []).entries()) {
-        const i = tc.index ?? pos;
+      for (const tc of delta?.tool_calls ?? []) {
+        const i = tc.index ?? slotFor(calls, tc);
         calls[i] ??= { id: '', type: 'function', function: { name: '', arguments: '' } };
         const { index: _, function: fn, ...rest } = tc;
         Object.assign(calls[i], Object.fromEntries(Object.entries(rest).filter(([, v]) => v)));
@@ -196,7 +203,9 @@ export async function runLlm(
       let args: Record<string, unknown> | null = null;
       try {
         args = JSON.parse(call.function.arguments || '{}');
-      } catch {}
+      } catch {
+        call.function.arguments = '{}';
+      }
       const r = args
         ? await host.call(call.function.name, args)
         : { ok: false, data: null, code: 'INVALID_JSON', message: 'Arguments were not valid JSON' };

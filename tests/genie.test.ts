@@ -127,8 +127,9 @@ async function withModel(steps: object[], fn: () => Promise<void>) {
           return;
         }
         res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+        const chunks = [delta].flat().map((d) => `data: ${JSON.stringify({ choices: [{ delta: d }] })}\n\n`);
         res.end(
-          `data: ${JSON.stringify({ choices: [{ delta }] })}\n\ndata: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 100, completion_tokens: 10 } })}\n\ndata: [DONE]\n\n`,
+          `${chunks.join('')}data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 100, completion_tokens: 10 } })}\n\ndata: [DONE]\n\n`,
         );
       });
   }).listen(0);
@@ -193,5 +194,21 @@ test('LLM mode: a busy model is replaced by the next one in LLM_MODEL', async ()
   assert.deepEqual(
     seen.map((s) => s.model),
     ['busy', 'backup'],
+  );
+});
+
+test('LLM mode: parallel tool calls sent without an index stay separate', async () => {
+  const tok = await app.token({ diet: 'veg', city: 'Bengaluru' });
+  const call = (id: string, query: string) => ({
+    tool_calls: [{ id, function: { name: 'search_restaurants', arguments: JSON.stringify({ query }) } }],
+  });
+  const seen = await withModel([[call('a', 'dosa'), call('b', 'idli')], { content: 'Which one?' }], async () => {
+    const r = await app.say(tok, 'dosa or idli');
+    assert.deepEqual(r.tools, ['search_restaurants', 'search_restaurants']);
+  });
+  const sent = seen[1].messages.find((m: any) => m.tool_calls).tool_calls;
+  assert.deepEqual(
+    sent.map((c: any) => JSON.parse(c.function.arguments).query),
+    ['dosa', 'idli'],
   );
 });
