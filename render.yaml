@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: twiggy-genie
+    runtime: docker
+    region: singapore
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - { key: DATABASE_URL, sync: false } # Neon or Supabase connection string
+      - { key: LLM_BASE_URL, sync: false }
+      - { key: LLM_API_KEY, sync: false }
+      - { key: LLM_MODEL, sync: false }

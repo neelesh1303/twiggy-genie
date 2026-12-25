@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Genie by Twiggy</title>
+    <link rel="icon" href="/icon.svg" />
+    <link rel="preload" href="/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main id="auth" class="auth" hidden>
+      <section class="pitch">
+        <p class="brand">twiggy<span>genie</span></p>
+        <h1>Wish for food.<br />Get it right.</h1>
+        <div class="demo" aria-hidden="true">
+          <p id="demo-text"></p>
+          <div id="demo-dish"></div>
+        </div>
+        <p class="lede">Genie checks every dish against your diet and allergies, and orders only after you say yes.</p>
+      </section>
+      <form id="auth-form" class="card">
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" id="tab-signup" aria-selected="true">Create account</button>
+          <button type="button" role="tab" id="tab-login" aria-selected="false">Log in</button>
+        </div>
+        <label>Email <input name="email" type="email" autocomplete="email" required /></label>
+        <label
+          >Password <input name="password" type="password" minlength="8" autocomplete="current-password" required
+        /></label>
+        <div id="signup-fields"></div>
+        <p class="error" role="alert"></p>
+        <button class="primary big" id="auth-submit">Create account</button>
+      </form>
+    </main>
+
+    <div id="app" class="app" hidden>
+      <header>
+        <p class="brand">twiggy<span>genie</span></p>
+        <button id="profile-btn" class="chip" title="Edit profile"></button>
+        <nav>
+          <button id="speak-btn" aria-pressed="false" title="Read replies aloud">Read aloud: off</button>
+          <button id="theme-btn" title="Switch between light and dark"></button>
+          <button id="connect-btn">Connect an assistant</button>
+          <button id="new-btn">New chat</button>
+          <button id="logout-btn">Log out</button>
+        </nav>
+      </header>
+      <section class="chat" aria-label="Chat with Genie">
+        <div id="log" class="log" role="log" aria-live="polite"></div>
+        <section id="builder" class="builder" aria-label="Build a craving" hidden></section>
+        <div id="replies" class="replies"></div>
+        <form id="composer" class="composer">
+          <button
+            type="button"
+            id="build-btn"
+            aria-expanded="false"
+            title="Build a craving"
+            aria-label="Build a craving"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            >
+              <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
+              <circle cx="16" cy="7" r="3" />
+              <circle cx="8" cy="17" r="3" />
+            </svg>
+          </button>
+          <input
+            id="message"
+            autocomplete="off"
+            maxlength="1000"
+            placeholder="Try: something spicy under 300, no peanuts"
+            aria-label="Message"
+          />
+          <button type="button" id="mic" title="Speak your order" aria-label="Speak your order" hidden>
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            >
+              <rect x="9" y="3" width="6" height="11" rx="3" />
+              <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+            </svg>
+          </button>
+          <button class="primary">Send</button>
+        </form>
+      </section>
+      <button id="sheet-btn" class="sheet-btn" aria-expanded="false" hidden></button>
+      <aside class="side" id="side">
+        <section id="tracker" class="tracker" aria-label="Order status" hidden></section>
+        <section id="cart" class="cart" aria-label="Cart"></section>
+      </aside>
+    </div>
+
+    <dialog id="profile-dialog">
+      <form method="dialog" id="profile-form">
+        <h2>Your profile</h2>
+        <div id="profile-fields"></div>
+        <p class="error" role="alert"></p>
+        <div class="row"><button type="button" class="close">Cancel</button><button class="primary">Save</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="connect-dialog">
+      <h2>Order from Claude, Cursor or any MCP client</h2>
+      <p>Your token lets an assistant order as you. Creating a new one turns off the old one.</p>
+      <button id="token-btn" class="primary">Create token</button>
+      <div id="token-out" hidden>
+        <h3>Cursor, or any client that takes a URL</h3>
+        <pre id="cfg-url"></pre>
+        <h3>Claude Desktop (through mcp-remote)</h3>
+        <pre id="cfg-claude"></pre>
+      </div>
+      <div class="row"><button class="close">Close</button></div>
+    </dialog>
+
+    <dialog id="group-dialog">
+      <h2>Order with friends</h2>
+      <p>
+        Anyone with this link can add dishes from the same restaurant for 2 hours. Your diet and allergy rules still
+        apply, and only you can place the order.
+      </p>
+      <input id="group-link" readonly aria-label="Group link" />
+      <div class="row">
+        <button class="close">Close</button><button id="copy-link" class="primary">Copy link</button>
+      </div>
+    </dialog>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

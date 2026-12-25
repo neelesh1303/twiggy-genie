@@ -1,0 +1,6 @@
+node_modules
+.data
+data
+evals/results.*
+package-lock.json
+*.md

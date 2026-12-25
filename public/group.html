@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Group order on Twiggy</title>
+    <link rel="icon" href="/icon.svg" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body class="group">
+    <main>
+      <p class="brand">twiggy<span>genie</span></p>
+      <h1 id="title">Loading…</h1>
+      <p id="sub" class="muted"></p>
+      <label id="name-row" hidden>Your name <input id="name" maxlength="30" autocomplete="given-name" /></label>
+      <p id="note" class="error" role="alert"></p>
+      <section id="so-far"></section>
+      <ul id="menu" class="menu"></ul>
+    </main>
+    <script type="module" src="/group.js"></script>
+  </body>
+</html>
